@@ -169,6 +169,13 @@
         <label>Мин. для пиков<input name="bulkMinimum" type="number" min="100" max="1000" required></label>
         <label>Макс. штук<input name="bulkQuantity" type="number" min="100" max="1000" required></label>
       </div>
+      <h3>О приложении <span id="app-version"></span></h3>
+      <div class="about">
+        <a href="https://github.com/pifagor4ikh/tarkov-flea-market-reselling" target="_blank" rel="noopener noreferrer">Проект на GitHub ↗</a>
+        <button class="button secondary" id="check-updates" type="button">Проверить обновления</button>
+        <p id="update-result" role="status"></p>
+        <a id="download-update" target="_blank" rel="noopener noreferrer" hidden>Открыть страницу загрузки ↗</a>
+      </div>
       <div class="form-actions"><button class="button secondary" type="button" id="cancel-settings">Отмена</button><button class="button primary" type="submit" value="save">Сохранить</button></div>
     </form>
   </dialog>

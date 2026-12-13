@@ -102,6 +102,10 @@ async function fetchJSON(url) {
   return response.json()
 }
 
+function staleSource() {
+  return report && !report.items.length && report.latestQuote && Date.now() - report.latestQuote > MAX_QUOTE_AGE
+}
+
 function updateStatus() {
   $('#statusline').dataset.status = archive ? 'archive' : apiStatus
   const snapshot = report?.archivedAt ?? report?.updatedAt
@@ -112,7 +116,8 @@ function updateStatus() {
   const archiveText = archive && snapshot ? 'Архив от ' + dateTime.format(snapshot) + ' · ' + archiveState : ''
   $('#status').title = archive ? statusMessage : ''
   $('#refresh').setAttribute('aria-busy', String(apiStatus === 'loading'))
-  $('#status').textContent = archiveText || statusMessage
+  $('#status').textContent = apiStatus === 'ready' && staleSource()
+    ? 'Последние цены от ' + dateTime.format(report.latestQuote) : archiveText || statusMessage
   $('#refresh').disabled = apiStatus === 'loading'
 }
 
@@ -328,6 +333,9 @@ function emptyList(query) {
   } else if (!report && apiStatus === 'error') {
     heading = 'Не удалось получить цены'
     description = 'Проверьте подключение и нажмите «Обновить».'
+  } else if (staleSource()) {
+    heading = 'Свежих цен пока нет'
+    description = 'Котировки старше трёх часов. Возможно, идут технические работы. Радар проверит цены снова через минуту.'
   } else if (favoritesOnly && !favorites.size) {
     heading = 'В избранном пока пусто'
     description = 'Нажмите звезду рядом с предметом, чтобы следить за его ценой.'
@@ -892,7 +900,28 @@ $('#refresh').addEventListener('click', () => {
   updateStatus()
   poll(++requestVersion)
 })
+$('#check-updates').addEventListener('click', async event => {
+  const button = event.currentTarget
+  const result = $('#update-result')
+  const link = $('#download-update')
+  button.disabled = true
+  link.hidden = true
+  result.textContent = 'Проверяем GitHub…'
+  try {
+    const { latest } = await fetchJSON('/api/updates')
+    if (!latest) throw new Error()
+    const { version } = await fetchJSON('/api/version')
+    result.textContent = latest === version ? 'Установлена последняя версия.' : 'Доступна версия v' + latest
+    link.href = 'https://github.com/pifagor4ikh/tarkov-flea-market-reselling/releases/tag/v' + latest
+    link.hidden = latest === version
+  } catch {
+    result.textContent = 'Не удалось проверить GitHub. Повторите через минуту.'
+  } finally {
+    button.disabled = false
+  }
+})
 $('#settings-button').addEventListener('click', () => {
+  fetchJSON('/api/version').then(({ version }) => { $('#app-version').textContent = 'v' + version }).catch(() => {})
   $('#profile-note').textContent = 'Для режима ' + activeModes[currentMode] + ' в этом браузере'
   const form = $('#settings-form')
   for (const [key, value] of Object.entries(marketProfile())) {

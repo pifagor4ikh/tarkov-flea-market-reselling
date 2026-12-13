@@ -18,7 +18,6 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Tarkov Flea Market reselling")]
 [assembly: AssemblyDescription("Запуск локального трекера барахолки")]
 [assembly: AssemblyProduct("Tarkov Flea Market reselling")]
-[assembly: AssemblyVersion("0.4.0.0")]
 
 internal static class Launcher
 {
@@ -52,6 +51,14 @@ internal static class Launcher
         SetCurrentProcessExplicitAppUserModelID("TarkovFlea.Market.Radar");
         Application.EnableVisualStyles();
         CoreWebView2Environment.SetLoaderDllFolderPath(Libraries);
+        try {
+            CoreWebView2Environment.GetAvailableBrowserVersionString(null);
+        } catch (WebView2RuntimeNotFoundException) {
+            if (MessageBox.Show("Для окна нужен Microsoft Edge WebView2 Runtime. Открыть страницу Microsoft? Установите Evergreen Runtime и запустите приложение снова.",
+                Title, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                Process.Start(new ProcessStartInfo("https://developer.microsoft.com/microsoft-edge/webview2/#download") { UseShellExecute = true });
+            return;
+        }
         using (var logo = Icon.ExtractAssociatedIcon(Application.ExecutablePath))
         using (var form = new Form {
             Text = Title, Icon = logo, StartPosition = FormStartPosition.CenterScreen,
@@ -107,7 +114,7 @@ internal static class Launcher
             string root = AppDomain.CurrentDomain.BaseDirectory;
             if (!File.Exists(Path.Combine(root, "server.mjs")))
             {
-                throw new InvalidOperationException("Поместите EXE в папку проекта рядом с server.mjs.");
+                throw new InvalidOperationException("Распакуйте ZIP целиком и запустите EXE из распакованной папки.");
             }
 
             string configuredPort = Environment.GetEnvironmentVariable("PORT") ?? "4785";

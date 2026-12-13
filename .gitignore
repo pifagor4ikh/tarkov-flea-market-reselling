@@ -7,3 +7,4 @@ Thumbs.db
 /*.exe
 /runtime/
 /launcher/.build/
+/dist/

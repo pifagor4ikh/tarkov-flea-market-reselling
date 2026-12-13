@@ -183,6 +183,10 @@ dialog { width: min(94%, 520px); padding: 0; max-height: 92dvh; color: inherit; 
 dialog::backdrop { background: #060709bd; backdrop-filter: blur(4px) }
 body:has(dialog[open]) { overflow: hidden }
 #settings-form { padding: 22px 24px }
+.about { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px }
+.about a { color: var(--accent) }
+.about p, #app-version { color: var(--soft); font-weight: 400 }
+.about p:empty { display: none }
 #profile-note { font-size: 13px; color: var(--soft); margin-top: 4px }
 #settings-form h3 { margin: 21px 0 10px; font-size: 14px; border-top: 1px solid var(--line); padding-top: 17px }
 .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 15px }

@@ -1,4 +1,7 @@
 import { createServer } from 'node:http'
+import { join } from 'node:path'
+import pkg from './package.json' with { type: 'json' }
+import { checkUpdates } from './src/updates.mjs'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { createMarketService, listModes } from './src/market.mjs'
@@ -11,7 +14,9 @@ if (!Number.isInteger(scanLimit) || scanLimit < 12 || scanLimit > 300) {
   throw new Error('RADAR_SCAN_LIMIT: укажите 12–300')
 }
 
-const market = createMarketService(fileURLToPath(new URL('./.cache/', import.meta.url)), scanLimit)
+const local = process.platform === 'win32' && process.env.LOCALAPPDATA
+const cache = local ? join(local, 'TarkovFleaMarketReselling', 'Cache') : fileURLToPath(new URL('./.cache/', import.meta.url))
+const market = createMarketService(cache, scanLimit)
 const staticFiles = new Map([
   ['/', ['public/index.html', 'text/html; charset=utf-8']],
   ['/style.css', ['public/style.css', 'text/css; charset=utf-8']],
@@ -49,6 +54,8 @@ const server = createServer(async (request, response) => {
   const url = new URL(request.url, 'http://' + host)
   try {
     if (url.pathname === '/api/health') return json(response, { app: 'tarkov-flea-market-reselling' })
+    if (url.pathname === '/api/version') return json(response, { version: pkg.version })
+    if (url.pathname === '/api/updates') return json(response, await checkUpdates())
     if (url.pathname === '/api/modes') return json(response, await listModes())
     if (url.pathname === '/api/market') {
       const result = await market(url.searchParams.get('mode') ?? 'pvp')

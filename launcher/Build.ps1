@@ -30,7 +30,11 @@ $iconPath = Join-Path $PSScriptRoot 'Tarkov.ico'
 
 $output = Join-Path $root 'Tarkov Flea Market reselling.exe'
 $source = Join-Path $PSScriptRoot 'Launcher.cs'
-& $compiler /nologo /platform:x64 /r:System.Drawing.dll "/r:$lib\Microsoft.Web.WebView2.Core.dll" "/r:$lib\Microsoft.Web.WebView2.WinForms.dll" /target:winexe /optimize+ /codepage:65001 /r:System.Net.Http.dll /r:System.Windows.Forms.dll "/win32icon:$iconPath" "/out:$output" $source
+$appVersion = (Get-Content -Raw -LiteralPath (Join-Path $root 'package.json') | ConvertFrom-Json).version
+if ($appVersion -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a numeric version in package.json' }
+$versionFile = Join-Path $cache 'Version.cs'
+Set-Content -LiteralPath $versionFile -Encoding ascii -Value ('[assembly: System.Reflection.AssemblyVersion("' + $appVersion + '.0")]')
+& $compiler /nologo /platform:x64 /r:System.Drawing.dll "/r:$lib\Microsoft.Web.WebView2.Core.dll" "/r:$lib\Microsoft.Web.WebView2.WinForms.dll" /target:winexe /optimize+ /codepage:65001 /r:System.Net.Http.dll /r:System.Windows.Forms.dll "/win32icon:$iconPath" "/out:$output" $source $versionFile
 if ($LASTEXITCODE -ne 0) {
   throw "C# compilation failed with exit code $LASTEXITCODE."
 }

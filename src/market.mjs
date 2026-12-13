@@ -1,5 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import pkg from '../package.json' with { type: 'json' }
 import { MAX_QUOTE_AGE } from './analysis.mjs'
 import craftData from '../public/crafts.json' with { type: 'json' }
 import { chooseScanCandidates, collectMaterialUses, materialDemand } from './materials.mjs'
@@ -21,7 +22,7 @@ export const MODES_LABELS = { pvp: 'PvP', pve: 'PvE', season: 'PvP Season' }
 async function getJSON(host, path) {
   const response = await fetch(new URL(path, host), {
     signal: AbortSignal.timeout(12_000),
-    headers: { Accept: 'application/json', 'User-Agent': 'TarkovFleaMarketReselling/0.4.0' },
+    headers: { Accept: 'application/json', 'User-Agent': 'TarkovFleaMarketReselling/' + pkg.version },
   })
   if (!response.ok) throw new Error(new URL(path, host).pathname + ' HTTP ' + response.status)
   return response.json()
@@ -295,6 +296,10 @@ export function createMarketService(directory, scanLimit) {
         level: Math.max(metadata.minimumLevel, entry.fleaLevelRequirement ?? 0, base.minLevelForFlea ?? 0) }
     }
     let report = {
+      latestQuote: catalog.entries.reduce((latest, item) => {
+        const time = Date.parse(item.price?.updatedAt)
+        return time > latest && time <= Date.now() + MINUTE ? time : latest
+      }, 0),
       craftPrices,
       mode,
       updatedAt: Date.now(),

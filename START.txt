@@ -1,0 +1,16 @@
+Tarkov Flea Market reselling  •  Windows 10/11 x64
+
+1. Распакуйте весь архив, например в «Документы».
+2. Запустите Tarkov Flea Market reselling.exe внутри папки.
+3. Подождите, пока радар получит цены. Для этого нужен интернет.
+
+При технических работах свежих цен может не быть. Радар повторяет проверку автоматически.
+Если окно не открывается, проверьте наличие Microsoft Edge WebView2 Runtime и .NET Framework 4.6.2 или новее.
+https://developer.microsoft.com/microsoft-edge/webview2/#download
+
+Обновления доступны в разделе «Настройки» → «О приложении».
+Закройте приложение, распакуйте новый архив в отдельную папку и запустите EXE оттуда.
+Настройки и избранное остаются в профиле Windows.
+
+Проект и обратная связь
+https://github.com/pifagor4ikh/tarkov-flea-market-reselling

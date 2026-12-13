@@ -90,8 +90,7 @@ internal static class Launcher
         try
         {
             string root = AppDomain.CurrentDomain.BaseDirectory;
-            if (!File.Exists(Path.Combine(root, "server.mjs")) ||
-                !File.Exists(Path.Combine(root, "launcher", "StartServer.cmd")))
+            if (!File.Exists(Path.Combine(root, "server.mjs")))
             {
                 throw new InvalidOperationException("Поместите EXE в папку проекта рядом с server.mjs.");
             }
@@ -137,7 +136,7 @@ internal static class Launcher
         }
     }
 
-    private static StreamWriter EnsureServerReady(string root, Uri url, bool console)
+    private static StreamWriter EnsureServerReady(string root, Uri url, bool standalone)
     {
         using (var mutex = new Mutex(false, "Local\\TarkovFleaMarketReselling-" + url.Port))
         using (var client = new HttpClient(new HttpClientHandler
@@ -174,19 +173,18 @@ internal static class Launcher
 
                 string node = Path.Combine(root, "runtime", "node.exe");
                 using (var server = Process.Start(new ProcessStartInfo {
-                    FileName = console ? Path.Combine(Environment.SystemDirectory, "cmd.exe") :
-                        (File.Exists(node) ? node : "node.exe"),
-                    Arguments = console ? @"/d /v:off /k launcher\StartServer.cmd" : "server.mjs --desktop",
-                    WorkingDirectory = root, UseShellExecute = console, CreateNoWindow = !console,
-                    RedirectStandardInput = !console
+                    FileName = File.Exists(node) ? node : "node.exe",
+                    Arguments = standalone ? "server.mjs" : "server.mjs --desktop",
+                    WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true,
+                    RedirectStandardInput = !standalone
                 }))
                 {
                     var timer = Stopwatch.StartNew();
                     while (!server.HasExited && timer.Elapsed < TimeSpan.FromSeconds(12)) {
-                        if (IsReady(client, url)) return console ? null : server.StandardInput;
+                        if (IsReady(client, url)) return standalone ? null : server.StandardInput;
                         Thread.Sleep(150);
                     }
-                    if (!console) server.StandardInput.Dispose();
+                    if (!standalone) server.StandardInput.Dispose();
                     throw new InvalidOperationException("Сервер не ответил. Проверьте установку Node.js 22 или новее.");
                 }
             }

@@ -1,5 +1,6 @@
 import { analyzeItem, weeklyRange, marketLiquidity, BULK_MINIMUM, BULK_LOT_MINIMUM, DEFAULT_PROFILE, listingLimit, MAX_QUOTE_AGE } from './analysis.mjs'
 import { compareMarketRows, marketRowAmount } from './materials.mjs'
+import { locks, estimate } from './crafts.mjs'
 
 const $ = selector => document.querySelector(selector)
 const number = new Intl.NumberFormat('ru-RU')
@@ -43,6 +44,7 @@ function marketProfile() {
   ))
 }
 const favorites = new Set(saved('favorites', []))
+const favoriteCrafts = new Set(saved('favorite-crafts', []))
 const modal = $('#item-dialog')
 const narrow = matchMedia('(max-width: 930px)')
 let favoritesOnly = false
@@ -270,11 +272,18 @@ function getLists(query) {
   return { all, buy, sell: trades.filter(row => row.side === 'sell') }
 }
 
+function updateFavoriteCounts() {
+  const count = favorites.size + favoriteCrafts.size
+  $('#saved-count').hidden = !count
+  $('#saved-count').textContent = count
+  $('#item-total').textContent = favorites.size
+  $('#craft-total').textContent = favoriteCrafts.size
+}
+
 function updateControls(lists) {
   const profile = marketProfile()
-  $('#page-title').textContent = favoritesOnly ? 'Избранное' : 'Радар барахолки'
-  $('#saved-count').hidden = !favorites.size
-  $('#saved-count').textContent = favorites.size
+  $('#page-title').textContent = favoritesOnly ? 'Избранное' : !$('#crafts').hidden ? 'Крафты убежища' : 'Радар барахолки'
+  updateFavoriteCounts()
   $('#filters [data-filter=all] span').textContent = archive || favoritesOnly || $('#search').value.trim() ? 'Все предметы' : 'Все сигналы'
   for (const button of document.querySelectorAll('#filters button')) {
     button.setAttribute('aria-pressed', String(filter === button.dataset.filter))
@@ -443,6 +452,10 @@ function renderSignals(recalculate = false) {
   const query = $('#search').value.toLocaleLowerCase('ru').trim()
   const lists = getLists(query)
   updateControls(lists)
+  if (!$('#crafts').hidden) {
+    showCrafts()
+    return
+  }
   const sort = $('#sort').value
   const matching = lists[filter].sort((a, b) => compareMarketRows(a, b, sort))
   const visible = matching.slice(0, visibleRows)
@@ -786,6 +799,27 @@ $('#modes').addEventListener('click', event => {
 })
 modal.addEventListener('close', () => $('.dashboard').append($('#detail')))
 narrow.addEventListener('change', () => { if (!narrow.matches) modal.close() })
+function switchList(crafting) {
+  $('#favorite-types').hidden = !favoritesOnly
+  $('#craft-only').hidden = favoritesOnly
+  for (const option of $('#favorite-types').querySelectorAll('button')) {
+    option.setAttribute('aria-pressed', String(option.dataset.type === (crafting ? 'crafts' : 'items')))
+  }
+  if (crafting && favoritesOnly) {
+    $('#craft-search').value = ''
+    $('#station-filter').value = ''
+    $('#access').value = 'all'
+  }
+  $('#crafts').hidden = !crafting
+  $('#filters').hidden = $('.dashboard').hidden = crafting
+  $('#coverage').hidden = crafting
+  $('#search').value = ''
+  $('[data-filter=all]').click()
+}
+$('#favorite-types').addEventListener('click', event => {
+  const button = event.target.closest('button')
+  if (button) switchList(button.dataset.type === 'crafts')
+})
 $('#views').addEventListener('click', event => {
   const button = event.target.closest('button')
   if (!button) return
@@ -793,14 +827,14 @@ $('#views').addEventListener('click', event => {
   for (const option of $('#views').querySelectorAll('button')) {
     option.setAttribute('aria-pressed', String(option === button))
   }
-  $('#search').value = ''
-  $('[data-filter=all]').click()
+  const preferCrafts = favoriteCrafts.size > 0 && (!favorites.size || !$('#crafts').hidden)
+  switchList(button.dataset.view === 'crafts' || (favoritesOnly && preferCrafts))
 })
 document.addEventListener('keydown', event => {
   if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey &&
     !document.querySelector('dialog[open]') && !event.target.matches('input,select')) {
     event.preventDefault()
-    $('#search').focus()
+    $($('#crafts').hidden ? '#search' : '#craft-search').focus()
   }
 })
 function setDefaultSort() {
@@ -888,6 +922,169 @@ $('#settings-form').addEventListener('submit', event => {
   persist('profiles', profiles)
   renderSignals(true)
 })
+
+
+let craftData, craftMode, hideout, recipes
+async function showCrafts() {
+  if (!craftData) {
+    try {
+      craftData = await fetchJSON('/crafts.json')
+    } catch {
+      $('#craft-count').textContent = 'Каталог недоступен. Перезапустите приложение.'
+      return
+    }
+  }
+  if (craftMode !== currentMode) {
+    craftMode = currentMode
+    recipes = craftData.recipes.filter(r => r.modes.includes(craftMode))
+    hideout = saved('hideout-' + craftMode, { max: true, levels: {}, tasks: {} })
+    $('#max-stations').checked = hideout.max
+    const stations = new Map(recipes.map(r => [r.station, r.stationName]))
+    $('#stations').replaceChildren()
+    $('#station-filter').replaceChildren(new Option('Все станции', ''))
+    for (const [id, name] of stations) {
+      $('#station-filter').add(new Option(name, id))
+      const label = element('label', name)
+      const select = element('select')
+      select.dataset.station = id
+      select.add(new Option('Нет', '0'))
+      for (const level of craftData.levels[id]) select.add(new Option('Ур. ' + level, level))
+      select.value = hideout.levels[id] ?? 0
+      label.append(select)
+      $('#stations').append(label)
+    }
+    const tasks = new Map(recipes.filter(r => r.task).map(r => [r.taskUnlock, r.task]))
+    $('#tasks').replaceChildren()
+    for (const [id, name] of [...tasks].sort((a,b) => a[1].localeCompare(b[1], 'ru'))) {
+      const label = element('label')
+      const input = element('input')
+      input.type = 'checkbox'
+      input.value = id
+      input.checked = !!hideout.tasks[id]
+      label.append(input, name)
+      $('#tasks').append(label)
+    }
+  }
+  renderCrafts()
+}
+
+function renderCrafts() {
+  if (!recipes) return
+  $('#stations').hidden = hideout.max
+  const completed = document.querySelectorAll('#tasks :checked').length
+  const total = $('#tasks').children.length
+  $('#task-count').textContent = completed + ' / ' + total
+  $('#all-tasks').checked = total > 0 && completed === total
+  $('#all-tasks').indeterminate = completed > 0 && completed < total
+  const { names } = craftData
+  const query = $('#craft-search').value.trim().toLowerCase().replaceAll('ё', 'е')
+  const station = $('#station-filter').value
+  const access = $('#access').value
+  const sort = $('#craft-sort').value
+  const onlySaved = favoritesOnly || $('#craft-only input').checked
+  const pool = onlySaved ? recipes.filter(r => favoriteCrafts.has(r.id)) : recipes
+  const profile = marketProfile()
+  const rows = []
+  for (const r of pool) {
+    if (station && station !== r.station) continue
+    const reasons = locks(r, hideout)
+    if (access === 'open' && reasons.length || access === 'locked' && !reasons.length) continue
+    const items = [r.productItem, ...r.requiredItems]
+    if (query && ![r.task, r.stationName, ...items.map(i => names[i.item])].join(' ').toLowerCase().replaceAll('ё', 'е').includes(query)) continue
+    rows.push({ r, reasons, value: estimate(r, report, profile) })
+  }
+  if (sort !== 'station') {
+    const rank = row => (row.reasons.length ? 3 : 0) + (!row.value ? 2 : row.value.archive ? 1 : 0)
+    rows.sort((a,b) => rank(a) - rank(b) || (b.value?.[sort] ?? 0) - (a.value?.[sort] ?? 0))
+  }
+  $('#craft-count').textContent = 'Показано ' + rows.length + ' из ' + pool.length + ' · доступны ' +
+    rows.filter(x => !x.reasons.length).length + ' · с оценкой ' + rows.filter(x => x.value).length
+  $('#craft-note').textContent = 'Каталог Tarkov.dev от ' + date.format(new Date(craftData.updated)) +
+    '. Доходность = прибыль после комиссии / стоимость расходников. Минимальные цены барахолки без топлива, покупки инструментов и проверки объёма лотов. Архив — цены старше 3 ч, до 24 ч. Без оценки — недостаточно рыночных данных или особые условия.'
+  const opened = new Set([...$('#recipes').querySelectorAll('details[open]')].map(d => d.dataset.id))
+  const describe = i => names[i.item] + (i.count ? ' × ' + number.format(i.count) : '') +
+    (i.attributes?.functional ? ' (исправный)' : '') + (i.consumed ? ' (расходуется)' : '')
+  $('#recipes').replaceChildren(...rows.map(({ r, reasons, value }) => {
+    const card = element('details')
+    card.dataset.id = r.id
+    card.open = opened.has(r.id)
+    const head = element('summary')
+    const title = element('div')
+    const duration = [Math.floor(r.duration / 3600) + ' ч', Math.floor(r.duration % 3600 / 60) + ' мин', r.duration % 60 + ' с'].filter(s => !s.startsWith('0 ')).join(' ')
+    title.append(element('strong', describe(r.productItem)), element('p', r.stationName + ' · ур. ' + r.level + ' · ' + duration))
+    if (reasons.length) title.append(element('span', reasons.join(' · '), 'locked'))
+    if (r.gameEditions.length) {
+      const note = r.gameEditions.includes('edge_of_darkness') && r.gameEditions.includes('eod_tue_edition')
+        ? 'Крафт может быть недоступен без Edge of Darkness или обновления с него до The Unheard Edition.'
+        : 'Крафт может быть доступен только в некоторых изданиях игры.'
+      title.append(element('p', note, 'locked'))
+    }
+    const result = element('div', undefined, 'craft-result')
+    if (value) {
+      result.append(element('strong', money(value.profit) + ' · ' + number.format(+value.roi.toFixed(1)) + '%',
+        value.profit > 0 ? 'gain' : 'loss'), element('p', money(value.hourly) + '/ч'))
+      if (value.archive) result.append(element('span', 'Архив · ' + dateTime.format(value.oldest), 'locked'))
+    } else result.append('Без оценки')
+    head.append(itemThumb({ id: r.productItem.item }), title, result, icon('chevron'))
+    card.append(head)
+    const line = (label, text) => {
+      if (!text) return
+      const p = element('p')
+      p.append(element('b', label + ' · '), text)
+      card.append(p)
+    }
+    line('Расходники', r.requiredItems.filter(i => !i.attributes.tool).map(describe).join(', '))
+    line('Инструменты', r.requiredItems.filter(i => i.attributes.tool).map(describe).join(', '))
+    line('Задание', r.task)
+    if (value) line('Расчёт', 'Продажа ' + money(value.revenue) + ' − расходники ' + money(value.cost) +
+      ' − комиссия ' + money(value.fee) + ' = ' + money(value.profit) + ' · старейшая цена ' + dateTime.format(value.oldest))
+    const row = element('div', undefined, 'craft-row')
+    const star = element('button', undefined, 'icon-button craft-star')
+    star.append(icon('star'))
+    function updateStar() {
+      const active = favoriteCrafts.has(r.id)
+      star.setAttribute('aria-pressed', String(active))
+      star.title = (active ? 'Убрать крафт из избранного' : 'Добавить крафт в избранное') + ' · ' + describe(r.productItem)
+      star.setAttribute('aria-label', star.title)
+    }
+    updateStar()
+    star.addEventListener('click', () => {
+      if (favoriteCrafts.has(r.id)) favoriteCrafts.delete(r.id)
+      else favoriteCrafts.add(r.id)
+      persist('favorite-crafts', [...favoriteCrafts])
+      updateFavoriteCounts()
+      if (onlySaved) {
+        const index = [...$('#recipes').children].indexOf(row)
+        renderCrafts()
+        const stars = document.querySelectorAll('.craft-star')
+        ;(stars[index] ?? stars[index - 1] ?? $('#craft-search')).focus({ preventScroll: true })
+      } else updateStar()
+    })
+    row.append(star, card)
+    return row
+  }))
+  if (!rows.length) $('#recipes').append(element('p', onlySaved && !pool.length
+    ? 'В избранном пока нет крафтов. Нажмите звёздочку рядом с рецептом во вкладке «Крафты».'
+    : 'Рецептов по этим условиям нет. Измените поиск или фильтры.'))
+}
+
+$('#crafts aside').addEventListener('change', ({ target }) => {
+  const { station } = target.dataset
+  if (target.id === 'all-tasks') {
+    for (const input of document.querySelectorAll('#tasks input')) {
+      input.checked = target.checked
+      hideout.tasks[input.value] = target.checked
+    }
+  } else if (target.matches('#tasks input')) {
+    hideout.tasks[target.value] = target.checked
+  }
+  if (station) hideout.levels[station] = Number(target.value)
+  hideout.max = $('#max-stations').checked
+  persist('hideout-' + craftMode, hideout)
+  renderCrafts()
+})
+$('.craft-tools').addEventListener('input', renderCrafts)
+$('#craft-only input').addEventListener('change', renderCrafts)
 
 // Load cached prices without waiting for the seasonal mode lookup.
 const previousMode = saved('mode', 'pvp')

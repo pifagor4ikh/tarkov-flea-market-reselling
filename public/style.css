@@ -293,3 +293,48 @@ body:has(dialog[open]) { overflow: hidden }
   .chart-meta,.panel-head { flex-wrap: wrap }
   .chart-caption { gap: 6px; font-size: 10px }
 }
+
+#crafts { display:grid; grid-template-columns: 300px minmax(0,1fr); gap:18px; margin-top:22px; align-items:start }
+#crafts .panel { padding:18px }
+#crafts aside { position:sticky; top:12px; max-height:calc(100dvh - 24px); overflow:auto }
+#crafts label { display:flex; align-items:center; gap:8px; margin:12px 0; overflow-wrap:anywhere }
+#crafts input[type=checkbox] { accent-color:var(--accent); margin:0; flex:none; width:16px; height:16px }
+#crafts select,#craft-search { background:var(--bg); border:1px solid var(--border); border-radius:7px; padding:9px }
+#crafts label select { margin-left:auto; padding:5px }
+#crafts p { color:var(--soft); margin-top:6px; font-size:13px; line-height:1.55 }
+#crafts aside > p { margin-top:20px }
+#crafts aside summary::after { content:'+'; color:var(--accent) }
+#crafts aside details[open] summary::after { content:'−' }
+#favorite-types { width:fit-content; margin-top:18px }
+#favorite-types span { margin-left:5px; color:var(--accent) }
+.craft-row { display:grid; grid-template-columns:34px minmax(0,1fr); gap:6px; border-top:1px solid var(--line); margin-top:17px; padding-top:14px }
+.craft-row details { border:0; margin:0; padding:0 }
+.craft-star { margin-top:6px }
+.craft-star:hover,.craft-star[aria-pressed=true] { color:var(--accent) }
+.craft-star[aria-pressed=true] svg { fill:currentColor }
+#craft-only { cursor:pointer; width:fit-content }
+.craft-tools { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px }
+.craft-tools select { flex:1 }
+#craft-search { flex:2 1 255px }
+#recipes summary { display:grid; grid-template-columns:46px 1fr auto 16px; gap:14px; color:var(--text); font-size:14px }
+#recipes summary:hover strong:first-child,#recipes b { color:var(--text) }
+#recipes .item-thumb { position:static; width:46px; height:46px }
+#recipes summary p { font-weight:400; margin-top:3px }
+#recipes summary:hover,#recipes .locked { color:var(--accent) }
+#recipes .locked { font-size:12px; font-weight:500 }
+#recipes .gain { color:var(--buy) }
+#recipes .loss { color:var(--sell) }
+.craft-result { text-align:right; color:var(--soft) }
+@media(max-width:980px) {
+  #crafts { grid-template-columns:1fr }
+  #crafts aside { position:static; max-height:none }
+  #settings-button span,nav svg { display:none }
+}
+@media(max-width:640px) {
+  #crafts .panel { padding:12px }
+  #recipes summary { grid-template-columns:46px 1fr 16px; gap:8px }
+  .craft-result { grid-column:2; text-align:left }
+  #recipes summary svg { grid-column:3; grid-row:1 }
+  .craft-tools select { flex-basis:135px }
+  nav { gap:14px }
+}

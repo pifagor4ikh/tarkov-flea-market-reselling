@@ -17,6 +17,8 @@ const staticFiles = new Map([
   ['/style.css', ['public/style.css', 'text/css; charset=utf-8']],
   ['/skyline.png', ['public/skyline.png', 'image/png']],
   ['/app.mjs', ['public/app.mjs', 'text/javascript; charset=utf-8']],
+  ['/crafts.json', ['public/crafts.json', 'application/json; charset=utf-8']],
+  ['/crafts.mjs', ['src/crafts.mjs', 'text/javascript; charset=utf-8']],
   ['/analysis.mjs', ['src/analysis.mjs', 'text/javascript; charset=utf-8']],
   ['/materials.mjs', ['src/materials.mjs', 'text/javascript; charset=utf-8']],
   ['/favicon.png', ['public/favicon.png', 'image/png']],

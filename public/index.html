@@ -34,6 +34,7 @@
       </a>
       <nav id="views" aria-label="Раздел">
         <button data-view="radar" aria-pressed="true"><svg><use href="#radar"/></svg>Радар</button>
+        <button data-view="crafts" aria-pressed="false"><svg><use href="#box"/></svg>Крафты</button>
         <button data-view="favorites" aria-pressed="false"><svg><use href="#star"/></svg>Избранное <span id="saved-count" hidden></span></button>
       </nav>
       <div class="segments" aria-label="Игровой режим" role="group" id="modes">
@@ -58,6 +59,34 @@
       </div>
     </section>
     <div class="wrap">
+      <div id="favorite-types" class="segments" role="group" aria-label="Тип избранного" hidden>
+        <button data-type="items" aria-pressed="true">Предметы <span id="item-total"></span></button>
+        <button data-type="crafts" aria-pressed="false">Крафты <span id="craft-total"></span></button>
+      </div>
+      <section id="crafts" hidden>
+        <aside class="panel">
+          <h2>Моё убежище</h2>
+          <label><input id="max-stations" type="checkbox"> Все станции прокачаны</label>
+          <div id="stations"></div>
+          <details><summary>Выполненные задания <span id="task-count"></span></summary>
+            <label><input id="all-tasks" type="checkbox"> Выбрать все</label>
+            <div id="tasks"></div>
+          </details>
+          <p>Доступность зависит от уровней станций и выполненных заданий. Материалы и инструменты нужно проверить в схроне.</p>
+        </aside>
+        <section class="panel">
+          <div class="craft-tools">
+            <input id="craft-search" type="search" placeholder="Предмет, материал или задание…" aria-label="Поиск крафта">
+            <select id="station-filter" aria-label="Станция"><option value="">Все станции</option></select>
+            <select id="access" aria-label="Доступность"><option value="all">Все рецепты</option><option value="open">Доступные</option><option value="locked">Закрытые</option></select>
+            <select id="craft-sort" aria-label="Порядок крафтов"><option value="roi">Доходность, %</option><option value="profit">Прибыль, ₽</option><option value="hourly">Прибыль в час</option><option value="station">По станциям</option></select>
+          </div>
+          <label id="craft-only"><input type="checkbox"> Только избранные</label>
+          <strong id="craft-count" role="status"></strong>
+          <p id="craft-note"></p>
+          <div id="recipes"></div>
+        </section>
+      </section>
       <div id="filters" role="group" aria-label="Тип сигнала">
         <button aria-pressed="true" data-filter="all"><svg><use href="#pulse"/></svg><span>Все сигналы</span><small></small></button>
         <button aria-pressed="false" data-filter="buy"><svg><use href="#buy"/></svg>Купить<small></small></button>

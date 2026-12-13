@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { MAX_QUOTE_AGE } from './analysis.mjs'
+import craftData from '../public/crafts.json' with { type: 'json' }
 import { chooseScanCandidates, collectMaterialUses, materialDemand } from './materials.mjs'
 
 const MARKET = 'https://api.tarkov-stammtisch.de/'
@@ -243,7 +244,7 @@ export function createMarketService(directory, scanLimit) {
       return null
     })
     const sourceRevision = probe?.meta?.lastSync ?? null
-    if (needsMarketScan(record.report, sourceRevision, Date.now())) await scan(mode, record, season, sourceRevision)
+    if (!record.report?.craftPrices || needsMarketScan(record.report, sourceRevision, Date.now())) await scan(mode, record, season, sourceRevision)
     record.checkedAt = Date.now()
   }
 
@@ -282,7 +283,19 @@ export function createMarketService(directory, scanLimit) {
     const errors = details.filter(detail => detail.error)
     if (details.length && errors.length === details.length) throw errors[0].error
 
+    const craftPrices = {}
+    for (const entry of catalog.entries) {
+      const id = entry.tarkovId
+      const base = metadata.items[id]
+      const time = Date.parse(entry.price?.updatedAt)
+      if (!Object.hasOwn(craftData.names, id) || !entry.sellable || entry.isStale || entry.isLowConfidence ||
+          !base || base.types?.includes('noFlea') || !(entry.price?.minPrice > 0) ||
+          !(entry.price.listingCount > 0) || !(time >= seasonStart && time <= Date.now() + MINUTE)) continue
+      craftPrices[id] = { price: entry.price.minPrice, time, base: base.basePrice,
+        level: Math.max(metadata.minimumLevel, entry.fleaLevelRequirement ?? 0, base.minLevelForFlea ?? 0) }
+    }
     let report = {
+      craftPrices,
       mode,
       updatedAt: Date.now(),
       sourceRevision: catalog.sourceRevision ?? sourceRevision,
@@ -303,6 +316,8 @@ export function createMarketService(directory, scanLimit) {
     if (!report.items.length && record.report?.items.length) {
       report = {
         ...record.report,
+        craftPrices,
+        rates: metadata.rates,
         archivedAt: record.report.archivedAt ?? record.report.updatedAt,
         updatedAt: report.updatedAt,
         sourceRevision: report.sourceRevision,

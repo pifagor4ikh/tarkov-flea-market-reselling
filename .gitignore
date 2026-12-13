@@ -1,0 +1,9 @@
+.cache/
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+
+/*.exe
+/runtime/
+/launcher/.build/

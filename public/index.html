@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Анализ цен, объёма лотов и перепродажи на барахолке Escape from Tarkov.">
+  <title>Радар барахолки · Tarkov Flea Market reselling</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png?v=2">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="radar" viewBox="0 0 24 24"><path d="M21.3 8.3A10 10 0 1 1 15.7 2.7M17.9 11a6 6 0 1 1-5-5M12 12 21 3"/><circle cx="12" cy="12" r="1.5"/></symbol>
+    <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.4 7 1-5.1 4.9 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5.1-4.9 7-1Z"/></symbol>
+    <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.3"/><path d="m10 2-.7 2.4-2.1 1.2-2.4-.5-2 3.5L4.5 10.5v3L2.8 15.4l2 3.5 2.4-.5 2.1 1.2L10 22h4l.7-2.4 2.1-1.2 2.4.5 2-3.5-1.7-1.9v-3l1.7-1.9-2-3.5-2.4.5-2.1-1.2L14 2Z"/></symbol>
+    <symbol id="reload" viewBox="0 0 24 24"><path d="M21 4v6h-6M3 20v-6h6M3.3 9A9 9 0 0 1 19 6l2 4M3 14l2 4a9 9 0 0 0 15.7-3"/></symbol>
+    <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+    <symbol id="buy" viewBox="0 0 24 24"><path d="M19 5 5 19M5 7v12h12"/></symbol>
+    <symbol id="sell" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+    <symbol id="goal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+    <symbol id="box" viewBox="0 0 24 24"><path d="m3 7 9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></symbol>
+    <symbol id="magnifier" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="order" viewBox="0 0 24 24"><path d="M3 6h12M3 11h9M3 16h6M18 5v15m-4-4 4 4 4-4"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M10 14 21 3M13 3h8v8"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="bars" viewBox="0 0 24 24"><path d="M4 20v-4M9 20v-8M14 20V8M19 20V4" stroke-width="3"/></symbol>
+  </svg>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="wordmark" href="/" aria-label="Tarkov Flea Market — главная">
+        <svg viewBox="0 0 40 36" aria-hidden="true"><path fill="currentColor" d="M6 2h34l-4 7H23L10 33H2L15 9H2Zm19 10h9L22 33h-9Z"/></svg>
+        <span>TARKOV<span> FLEA</span></span>
+      </a>
+      <nav id="views" aria-label="Раздел">
+        <button data-view="radar" aria-pressed="true"><svg><use href="#radar"/></svg>Радар</button>
+        <button data-view="favorites" aria-pressed="false"><svg><use href="#star"/></svg>Избранное <span id="saved-count" hidden></span></button>
+      </nav>
+      <div class="segments" aria-label="Игровой режим" role="group" id="modes">
+        <button aria-pressed="true" data-mode="pvp">PvP</button>
+        <button aria-pressed="false" data-mode="pve">PvE</button>
+        <button aria-pressed="false" data-mode="season" hidden>PvP Season</button>
+      </div>
+      <button class="button secondary" id="settings-button" aria-label="Настройки"><svg><use href="#gear"/></svg><span>Настройки</span></button>
+    </div>
+  </header>
+  <main>
+    <section class="banner" aria-labelledby="page-title">
+      <div class="wrap page-head">
+        <div>
+          <h1 id="page-title">Радар барахолки</h1>
+          <div class="statusline" id="statusline" data-status="loading">
+            <p id="status" role="status">Подключение к источнику цен…</p>
+            <span id="coverage"></span>
+          </div>
+        </div>
+        <button class="button primary" id="refresh" aria-label="Обновить" disabled><svg><use href="#reload"/></svg><span>Обновить</span></button>
+      </div>
+    </section>
+    <div class="wrap">
+      <div id="filters" role="group" aria-label="Тип сигнала">
+        <button aria-pressed="true" data-filter="all"><svg><use href="#pulse"/></svg><span>Все сигналы</span><small></small></button>
+        <button aria-pressed="false" data-filter="buy"><svg><use href="#buy"/></svg>Купить<small></small></button>
+        <button aria-pressed="false" data-filter="sell"><svg><use href="#sell"/></svg>Продать<small></small></button>
+        <button aria-pressed="false" data-filter="bulk"><svg><use href="#layers"/></svg>В долгую<small></small></button>
+        <button aria-pressed="false" data-filter="target"><svg><use href="#goal"/></svg>Целевая прибыль<small></small></button>
+        <button aria-pressed="false" data-filter="materials"><svg><use href="#box"/></svg>Материалы<small></small></button>
+      </div>
+      <div class="dashboard">
+        <section class="panel signals-panel" aria-label="Предметы">
+          <div class="tools">
+            <label class="search"><svg><use href="#magnifier"/></svg>
+              <input id="search" type="search" placeholder="Поиск предмета…" aria-label="Поиск по русскому или английскому названию" autocomplete="off">
+              <kbd>/</kbd>
+            </label>
+            <label class="sort"><svg><use href="#order"/></svg>
+              <select id="sort" aria-label="Сортировка">
+                <option value="rank">По приоритету</option>
+                <option value="money">По сумме</option>
+                <option value="total" hidden>По прибыли за партию</option>
+                <option value="liquidity">По ликвидности</option>
+                <option value="competition">Меньше конкурентов</option>
+              </select>
+              <svg><use href="#chevron"/></svg>
+            </label>
+          </div>
+          <div class="limits" hidden>
+            <label id="bulk-profit-control" hidden>Мин. прибыль за шт., ₽
+              <input id="bulk-min-profit" type="number" min="1" max="1000000000" placeholder="Авто 1%">
+            </label>
+            <label id="target-profit-control" hidden>Прибыль от, ₽ за шт.
+              <input id="target-profit" type="number" min="1" max="1000000000" required>
+            </label>
+            <label id="target-quantity-control" hidden>Минимум штук
+              <input id="target-min-quantity" type="number" min="1" max="1000" required>
+            </label>
+            <p id="target-budget-note" hidden></p>
+          </div>
+          <div class="list-head" aria-hidden="true">
+            <span>Предмет</span><span id="price-label">Цена</span><span class="spark">7 дней</span><span id="result-label">За штуку</span>
+          </div>
+          <div id="signals" aria-live="polite"></div>
+        </section>
+        <section class="panel detail-panel" id="detail" aria-labelledby="detail-title"></section>
+      </div>
+      <footer>
+        <span>Цены по снимкам рынка. Прибыль указана после комиссии.</span>
+        <span><a href="https://api.tarkov-stammtisch.de/" target="_blank" rel="noopener noreferrer">Tarkovstammtisch</a> · <a href="https://tarkov.dev/api" target="_blank" rel="noopener noreferrer">Tarkov.dev</a></span>
+      </footer>
+    </div>
+  </main>
+  <dialog id="item-dialog" aria-labelledby="detail-title">
+    <form method="dialog"><button class="icon-button" aria-label="Закрыть"><svg><use href="#cross"/></svg></button></form>
+  </dialog>
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form method="dialog" id="settings-form">
+      <div class="panel-head">
+        <h2 id="settings-title">Настройки расчёта</h2>
+        <button class="icon-button" type="button" id="close-settings" aria-label="Закрыть"><svg><use href="#cross"/></svg></button>
+      </div>
+      <p id="profile-note"></p>
+      <h3>Персонаж и комиссия</h3>
+      <div class="settings-grid">
+        <label>Уровень персонажа<input name="level" type="number" min="1" max="99" required></label>
+        <label>Свободные слоты<input name="slots" type="number" min="1" max="100" required></label>
+        <label>Управление убежищем<input name="management" type="number" min="0" max="50" required></label>
+        <label class="check"><input name="intel" type="checkbox"> Разведцентр 3-го уровня</label>
+      </div>
+      <h3>Быстрая закупка</h3>
+      <div class="settings-grid">
+        <label>Бюджет, ₽<input name="budget" type="number" min="1" max="1000000000" required></label>
+        <label>Максимум штук<input name="quantity" type="number" min="1" max="1000" required></label>
+      </div>
+      <h3>Закупка в долгую</h3>
+      <div class="settings-grid bulk">
+        <label>Бюджет, ₽<input name="bulkBudget" type="number" min="1" max="1000000000" required></label>
+        <label>Мин. штук<input name="bulkMinimum" type="number" min="100" max="1000" required></label>
+        <label>Макс. штук<input name="bulkQuantity" type="number" min="100" max="1000" required></label>
+      </div>
+      <div class="form-actions"><button class="button secondary" type="button" id="cancel-settings">Отмена</button><button class="button primary" type="submit" value="save">Сохранить</button></div>
+    </form>
+  </dialog>
+  <template id="signal-row">
+    <div class="entry">
+      <button class="icon-button favorite" aria-pressed="false"><svg><use href="#star"/></svg></button>
+      <button class="signal" aria-pressed="false">
+        <span class="product"><span class="thumb"><svg><use href="#box"/></svg></span>
+          <span class="signal-main"><strong></strong><span class="signal-type"></span></span>
+        </span>
+        <span class="price"></span>
+        <span class="spark"></span>
+        <span class="signal-money"><strong></strong><span></span></span>
+      </button>
+    </div>
+  </template>
+</body>
+</html>

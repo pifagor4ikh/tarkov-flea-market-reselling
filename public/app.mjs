@@ -1,4 +1,4 @@
-import { analyzeItem, weeklyRange, marketLiquidity, BULK_LOT_MINIMUM, DEFAULT_PROFILE, listingLimit, MAX_QUOTE_AGE } from './analysis.mjs'
+import { analyzeItem, weeklyRange, marketLiquidity, BULK_MINIMUM, BULK_LOT_MINIMUM, DEFAULT_PROFILE, listingLimit, MAX_QUOTE_AGE } from './analysis.mjs'
 import { compareMarketRows, marketRowAmount } from './materials.mjs'
 
 const $ = selector => document.querySelector(selector)
@@ -13,8 +13,8 @@ const labels = {
   range: 'Нижняя граница',
   rise: 'Рост выше диапазона',
   'range-sell': 'Верхняя граница',
-  bulk: 'Партия в долгую',
-  target: 'Целевая прибыль',
+  bulk: 'По историческим пикам',
+  target: 'По текущим ценам',
 }
 
 function saved(key, fallback) {
@@ -50,6 +50,16 @@ let chartDays = 7
 let archive = false
 let catalog = []
 let filter = 'all'
+const strategy = $('#buy-strategy')
+const usePeaks = $('#use-peaks')
+const profitInput = $('#target-profit')
+const quantityInput = $('#target-min-quantity')
+const selectedStrategy = () => strategy.value === 'quick' ? 'quick' : usePeaks.checked ? 'bulk' : 'target'
+const buyMode = () => filter === 'buy' ? selectedStrategy() : null
+const dealFields = [
+  [profitInput, () => usePeaks.checked ? 'bulkMinProfit' : 'targetProfit'],
+  [quantityInput, () => usePeaks.checked ? 'bulkMinimum' : 'targetMinQuantity'],
+]
 let selected = null
 let visibleRows = 14
 let report = null
@@ -253,12 +263,11 @@ function getLists(query) {
     const trading = new Set(trades.map(trade => trade.item.id))
     for (const row of items) if (!trading.has(row.item.id)) all.push(row)
   }
-  return {
-    all, buy: trades.filter(row => row.side === 'buy' && row.type !== 'bulk'),
-    sell: trades.filter(row => row.side === 'sell'),
-    bulk: trades.filter(row => row.type === 'bulk'),
-    target: targets.filter(include), materials: items.filter(row => row.item.demand?.material),
-  }
+  const mode = selectedStrategy()
+  const buy = mode === 'target' ? targets.filter(include)
+    : trades.filter(row => row.side === 'buy' &&
+      (mode === 'bulk' ? row.type === 'bulk' : row.type !== 'bulk'))
+  return { all, buy, sell: trades.filter(row => row.side === 'sell') }
 }
 
 function updateControls(lists) {
@@ -271,26 +280,31 @@ function updateControls(lists) {
     button.setAttribute('aria-pressed', String(filter === button.dataset.filter))
     button.querySelector('small').textContent = report ? lists[button.dataset.filter].length : '—'
   }
-  $('.limits').hidden = !['target', 'bulk'].includes(filter)
-  for (const [mode, input, key] of [
-    ['bulk', $('#bulk-min-profit'), 'bulkMinProfit'],
-    ['target', $('#target-profit'), 'targetProfit'],
-    ['target', $('#target-min-quantity'), 'targetMinQuantity'],
-  ]) {
-    input.closest('label').hidden = filter !== mode
-    if (document.activeElement !== input) input.value = profile[key] ?? ''
+  $('.limits').hidden = filter !== 'buy'
+  const picking = filter === 'buy' && strategy.value === 'target'
+  const peaks = usePeaks.checked
+  usePeaks.closest('label').hidden = !picking
+  profitInput.required = !peaks
+  profitInput.placeholder = peaks ? 'Авто 1%' : ''
+  quantityInput.min = peaks ? BULK_MINIMUM : 1
+  quantityInput.max = peaks ? profile.bulkQuantity : 1000
+  for (const [input, profileKey] of dealFields) {
+    input.closest('label').hidden = !picking
+    if (document.activeElement !== input) input.value = profile[profileKey()] ?? ''
   }
   const note = $('#target-budget-note')
-  note.hidden = filter !== 'target' || profile.targetMinQuantity <= profile.quantity
-  note.textContent = 'Для этой партии применяется бюджет крупной закупки ' + money(profile.bulkBudget) + '.'
+  note.hidden = !picking || (!peaks && profile.targetMinQuantity <= profile.quantity)
+  note.textContent = peaks
+    ? 'Партия от ' + BULK_MINIMUM + ' до ' + qty(profile.bulkQuantity) + ' · Бюджет ' + money(profile.bulkBudget) + '. Без суммы прибыли — от 1%.'
+    : 'Для этой партии применяется бюджет крупной закупки ' + money(profile.bulkBudget) + '.'
   const sort = $('#sort')
   sort.querySelector('[value=money]').textContent = archive ? 'По цене' : filter === 'sell' ? 'По выручке за шт.'
-    : ['buy', 'bulk', 'target'].includes(filter) ? 'По прибыли за шт.' : 'По сумме за шт.'
-  sort.querySelector('[value=total]').hidden = filter !== 'bulk'
+    : filter === 'buy' ? 'По прибыли за шт.' : 'По сумме за шт.'
+  sort.querySelector('[value=total]').hidden = buyMode() !== 'bulk'
   sort.querySelector('[value=competition]').hidden = archive
   if (archive && sort.value === 'competition') sort.value = 'rank'
-  $('#price-label').textContent = archive ? 'Мин. цена' : ['bulk','target'].includes(filter) ? 'Брать до' : 'Цена'
-  $('#result-label').textContent = archive ? 'К медиане' : filter === 'bulk' ? 'За партию' : 'За штуку'
+  $('#price-label').textContent = archive ? 'Мин. цена' : ['bulk', 'target'].includes(buyMode()) ? 'Брать до' : 'Цена'
+  $('#result-label').textContent = archive ? 'К медиане' : buyMode() === 'bulk' ? 'За партию' : 'За штуку'
 }
 
 function emptyList(query) {
@@ -313,25 +327,23 @@ function emptyList(query) {
     heading = 'Ничего не найдено'
     description = 'Попробуйте часть названия на русском или английском или выберите другую вкладку.'
     action = ['Очистить поиск', () => { $('#search').value = ''; renderSignals() }]
-  } else if (archive && !['all', 'materials'].includes(filter)) {
+  } else if (archive && filter !== 'all') {
     heading = 'Нет свежих цен'
     description = 'Сигналы появятся после обновления рынка. Пока можно посмотреть историю цен.'
     action = ['Открыть историю', () => $('[data-filter=all]').click()]
   } else if (favoritesOnly && filter === 'all') {
     heading = 'Нет данных по избранному'
     description = 'Сохранённые предметы появятся, когда попадут в выборку этого режима.'
-  } else if (filter === 'target') {
+  } else if (buyMode() === 'target') {
     heading = 'Нет сделок с такой прибылью'
     description = 'Попробуйте уменьшить количество или прибыль за штуку.'
-  } else if (filter === 'bulk') {
+  } else if (buyMode() === 'bulk') {
     heading = 'Крупных закупок пока нет'
     description = 'Ищем партии от ' + qty(profile.bulkMinimum) + ' с повторяющимися пиками цены. Проверьте бюджет и порог прибыли.'
     action = ['Настроить закупку', () => $('#settings-button').click()]
-  } else if (filter === 'materials' || !catalog.length) {
+  } else if (!catalog.length) {
     heading = 'Нет подходящих предметов'
     description = 'Проверьте уровень персонажа в настройках или дождитесь свежих цен.'
-  } else if (filter === 'all') {
-    action = ['Посмотреть материалы', () => $('[data-filter=materials]').click()]
   }
   empty.append(icon(query ? 'magnifier' : 'radar'), element('strong', heading), element('p', description))
   if (action) {
@@ -395,7 +407,7 @@ function renderRow(signal) {
   const subtitle = row.querySelector('.signal-type')
   if (buy || sell) {
     const badge = element('span', undefined, 'badge')
-    badge.append(icon(side), buy ? bulk ? 'В долгую' : 'Купить' : 'Продать')
+    badge.append(icon(side), buy ? bulk ? 'По пикам' : 'Купить' : 'Продать')
     subtitle.append(badge)
     if (planned) subtitle.append(element('span', qty(signal.quantity)))
     else subtitle.append(element('span', labels[type]))
@@ -403,11 +415,11 @@ function renderRow(signal) {
   const price = row.querySelector('.price')
   price.textContent = money(planned ? signal.cutoff : signal.current)
   if (planned) {
-    if (!['bulk','target'].includes(filter)) price.prepend('до ')
+    if (!['bulk', 'target'].includes(buyMode())) price.prepend('до ')
     price.append(element('small', 'Цель ' + money(signal.sellPrice)))
   }
   row.querySelector('.spark').append(sparkline(signal.range))
-  const total = filter === 'bulk'
+  const total = buyMode() === 'bulk'
   const value = row.querySelector('.signal-money strong')
   value.textContent = archive ? percent.format(delta) : (buy ? '+' : '') + money(total ? signal.profit : marketRowAmount(signal))
   row.querySelector('.signal-money span').textContent = archive ? 'к медиане' : buy ? total ? '+' + money(signal.profitPerUnit) + '/шт.' : 'прибыль' : sell ? 'выручка' : 'без сигнала'
@@ -791,15 +803,26 @@ document.addEventListener('keydown', event => {
     $('#search').focus()
   }
 })
+function setDefaultSort() {
+  const sort = $('#sort')
+  if (buyMode() === 'bulk') sort.value = 'total'
+  else if (buyMode() === 'target') sort.value = 'money'
+  else if (sort.value === 'total') sort.value = 'rank'
+}
+
+function changeStrategy() {
+  setDefaultSort()
+  visibleRows = 14
+  renderSignals()
+}
+strategy.addEventListener('change', changeStrategy)
+usePeaks.addEventListener('change', changeStrategy)
 $('#filters').addEventListener('click', event => {
   const button = event.target.closest('button')
   if (!button) return
   if (filter !== button.dataset.filter) {
     filter = button.dataset.filter
-    const sort = $('#sort')
-    if (filter === 'bulk') sort.value = 'total'
-    else if (filter === 'target') sort.value = 'money'
-    else if (sort.value === 'total') sort.value = 'rank'
+    setDefaultSort()
   }
   visibleRows = 14
   renderSignals()
@@ -811,15 +834,12 @@ $('#filters').addEventListener('click', event => {
 })
 $('#search').addEventListener('input', () => { visibleRows = 14; renderSignals() })
 $('#sort').addEventListener('change', () => { visibleRows = 14; renderSignals() })
-for (const [input, key] of [
-  [$('#bulk-min-profit'), 'bulkMinProfit'],
-  [$('#target-profit'), 'targetProfit'],
-  [$('#target-min-quantity'), 'targetMinQuantity'],
-]) {
+for (const [input, profileKey] of dealFields) {
   input.addEventListener('input', () => {
     if (!input.validity.valid) return
     const amount = input.value === '' ? null : input.valueAsNumber
     const profile = marketProfile()
+    const key = profileKey()
     if (profile[key] === amount) return
     profiles[currentMode] = { ...profile, [key]: amount }
     persist('profiles', profiles)
@@ -827,7 +847,7 @@ for (const [input, key] of [
     renderSignals(true)
   })
   input.addEventListener('blur', () => {
-    if (!input.validity.valid) input.value = marketProfile()[key] ?? ''
+    if (!input.validity.valid) input.value = marketProfile()[profileKey()] ?? ''
   })
 }
 $('#refresh').addEventListener('click', () => {

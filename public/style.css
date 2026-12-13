@@ -102,7 +102,9 @@ select { height: 100%; background: none; appearance: none; border: 0; padding: 0
 option { background: var(--surface) }
 .limits { display: flex; flex-wrap: wrap; padding: 0 19px 16px; gap: 12px; color: var(--soft); font-size: 13px }
 .limits label { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
-.limits input { width: 112px; height: 35px; color: white }
+.limits select { appearance: auto; height: 35px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: #202226; color: white }
+.limits .check { flex-basis: 100%; justify-content: flex-start; cursor: pointer; color: white; min-height: 28px }
+.limits input[type=number] { width: 112px; height: 35px; color: white }
 input:invalid { border-color: var(--sell) }
 .list-head,.signal { display: grid; grid-template-columns: var(--grid); align-items: center; text-align: right; padding-right: 21px }
 .list-head { padding-left: var(--star); height: 38px; background: #ffffff04; border-block: 1px solid var(--line); color: var(--soft); font-size: 12px; font-weight: 600 }

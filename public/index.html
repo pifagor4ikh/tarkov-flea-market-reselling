@@ -18,8 +18,6 @@
     <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
     <symbol id="buy" viewBox="0 0 24 24"><path d="M19 5 5 19M5 7v12h12"/></symbol>
     <symbol id="sell" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></symbol>
-    <symbol id="layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
-    <symbol id="goal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
     <symbol id="box" viewBox="0 0 24 24"><path d="m3 7 9-5 9 5v10l-9 5-9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></symbol>
     <symbol id="magnifier" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
     <symbol id="order" viewBox="0 0 24 24"><path d="M3 6h12M3 11h9M3 16h6M18 5v15m-4-4 4 4 4-4"/></symbol>
@@ -64,9 +62,6 @@
         <button aria-pressed="true" data-filter="all"><svg><use href="#pulse"/></svg><span>Все сигналы</span><small></small></button>
         <button aria-pressed="false" data-filter="buy"><svg><use href="#buy"/></svg>Купить<small></small></button>
         <button aria-pressed="false" data-filter="sell"><svg><use href="#sell"/></svg>Продать<small></small></button>
-        <button aria-pressed="false" data-filter="bulk"><svg><use href="#layers"/></svg>В долгую<small></small></button>
-        <button aria-pressed="false" data-filter="target"><svg><use href="#goal"/></svg>Целевая прибыль<small></small></button>
-        <button aria-pressed="false" data-filter="materials"><svg><use href="#box"/></svg>Материалы<small></small></button>
       </div>
       <div class="dashboard">
         <section class="panel signals-panel" aria-label="Предметы">
@@ -87,14 +82,20 @@
             </label>
           </div>
           <div class="limits" hidden>
-            <label id="bulk-profit-control" hidden>Мин. прибыль за шт., ₽
-              <input id="bulk-min-profit" type="number" min="1" max="1000000000" placeholder="Авто 1%">
+            <label>Стратегия
+              <select id="buy-strategy">
+                <option value="quick">Быстрые сделки</option>
+                <option value="target">Подбор сделки</option>
+              </select>
             </label>
             <label id="target-profit-control" hidden>Прибыль от, ₽ за шт.
               <input id="target-profit" type="number" min="1" max="1000000000" required>
             </label>
             <label id="target-quantity-control" hidden>Минимум штук
               <input id="target-min-quantity" type="number" min="1" max="1000" required>
+            </label>
+            <label class="check" hidden>
+              <input id="use-peaks" type="checkbox"> Учитывать исторические пики цены
             </label>
             <p id="target-budget-note" hidden></p>
           </div>
@@ -133,10 +134,10 @@
         <label>Бюджет, ₽<input name="budget" type="number" min="1" max="1000000000" required></label>
         <label>Максимум штук<input name="quantity" type="number" min="1" max="1000" required></label>
       </div>
-      <h3>Закупка в долгую</h3>
+      <h3>Крупная закупка</h3>
       <div class="settings-grid bulk">
         <label>Бюджет, ₽<input name="bulkBudget" type="number" min="1" max="1000000000" required></label>
-        <label>Мин. штук<input name="bulkMinimum" type="number" min="100" max="1000" required></label>
+        <label>Мин. для пиков<input name="bulkMinimum" type="number" min="100" max="1000" required></label>
         <label>Макс. штук<input name="bulkQuantity" type="number" min="100" max="1000" required></label>
       </div>
       <div class="form-actions"><button class="button secondary" type="button" id="cancel-settings">Отмена</button><button class="button primary" type="submit" value="save">Сохранить</button></div>

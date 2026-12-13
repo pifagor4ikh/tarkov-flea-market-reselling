@@ -29,6 +29,20 @@ internal static class Launcher
     private static extern int SetCurrentProcessExplicitAppUserModelID(string id);
     [DllImport("user32.dll")]
     private static extern bool SetProcessDPIAware();
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+
+    private static void ApplyDarkTitleBar(IntPtr window)
+    {
+        const int immersiveDarkMode = 20, captionColor = 35;
+        int enabled = 1;
+        if (DwmSetWindowAttribute(window, immersiveDarkMode, ref enabled, sizeof(int)) < 0)
+            DwmSetWindowAttribute(window, 19, ref enabled, sizeof(int)); // Older Windows 10 builds
+
+        // Windows 11 supports a custom caption color. Earlier versions ignore it.
+        int background = ColorTranslator.ToWin32(Color.FromArgb(19, 20, 22));
+        DwmSetWindowAttribute(window, captionColor, ref background, sizeof(int));
+    }
 
     private static readonly string Libraries = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "runtime", "webview");
 
@@ -46,6 +60,7 @@ internal static class Launcher
         })
         using (var timer = new System.Windows.Forms.Timer { Interval = 250 })
         {
+            form.HandleCreated += delegate { ApplyDarkTitleBar(form.Handle); };
             var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "TarkovFleaMarketReselling", "WebView2");
             var view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = form.BackColor,
